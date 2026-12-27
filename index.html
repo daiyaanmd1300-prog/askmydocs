@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AskMyDocs</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f7fb;color:#172033}
+main{max-width:920px;margin:0 auto;padding:28px 18px 48px}h1{font-size:42px;margin:8px 0 6px;letter-spacing:-.03em}.sub{color:#5b657a;font-size:18px;margin:0 0 22px}
+.card{background:#fff;border:1px solid #e3e7f0;border-radius:18px;padding:20px;margin:16px 0;box-shadow:0 8px 28px rgba(20,30,60,.06)}
+.drop{border:2px dashed #9db4e8;border-radius:16px;padding:28px;text-align:center;background:#f8faff}.drop.drag{background:#eaf0ff;border-color:#3563e9}.choose{display:inline-block;margin-top:14px;border-radius:12px;padding:14px 20px;font-weight:800;cursor:pointer;background:#2456d6;color:#fff;font-size:17px;min-height:52px}.choose:active{transform:scale(.99)}#file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}.progress{height:10px;background:#e3e7f0;border-radius:99px;overflow:hidden;margin-top:10px;display:none}.progress i{display:block;height:100%;width:0;background:#2456d6;transition:width .2s}
+button{border:0;border-radius:12px;padding:12px 16px;font-weight:700;cursor:pointer;background:#2456d6;color:#fff;font-size:15px}button.secondary{background:#eef2ff;color:#2456d6}button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.row input{flex:1;min-width:220px}
+textarea,input{width:100%;border:1px solid #ccd4e4;border-radius:12px;padding:12px;font:inherit;background:#fff}textarea{min-height:110px;resize:vertical}
+.status{margin-top:14px;padding:12px 14px;border-radius:12px;background:#f1f5ff;color:#29406e}.status.error{background:#fff1f1;color:#8a2020}.status.ok{background:#ecfdf3;color:#17663a}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.grid button{padding:16px 12px}
+#result{white-space:pre-wrap;line-height:1.65;font-size:16px}.cite{color:#2456d6;font-weight:700}.small{color:#68738a;font-size:14px}h2{margin:0 0 12px;font-size:22px}label{font-weight:700;display:block;margin:14px 0 8px}
+@media(max-width:560px){h1{font-size:34px}.card{padding:16px}.choose{display:block;width:100%}.row button{flex:1;min-height:50px}}
+</style></head><body><main>
+<h1>AskMyDocs</h1><p class="sub">Made for exams. Answers only from your notes, with source. No guessing. Free, no login, PDF stays in your browser.</p><p class="sub" style="font-size:16px">For every student, every department: upload lecture notes and study with summary, important questions, flashcards, quiz, and a revision plan.</p>
+
+<section class="card"><h2>1. Add your document</h2>
+<div id="drop" class="drop"><strong>Upload your document</strong><br><span class="small">PDF, TXT or DOCX. On phone, tap the blue button. On computer, you can also drag and drop here. Your file stays in your browser.</span><br>
+<label class="choose" for="file">Choose PDF / TXT / DOCX</label>
+<input id="file" type="file" accept=".pdf,.txt,.docx,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+<div class="progress" id="progressWrap"><i id="progressBar"></i></div><div class="row"><button id="cancelRead" class="secondary" style="display:none">Cancel reading</button></div></div>
+<label for="paste">No file? Paste your text here</label><textarea id="paste" placeholder="Paste lecture notes here..."></textarea>
+<div class="row"><button id="usePaste">Use pasted text</button><button id="sample" class="secondary">Try sample notes</button><button id="clear" class="secondary">Clear</button></div>
+<div id="status" class="status">Add a PDF, TXT, or pasted text first. Or try the sample notes.</div>
+</section>
+
+<section class="card"><h2>2. Study</h2><div class="grid">
+<button data-action="short">Summary: Short</button><button data-action="brief">Summary: Brief</button>
+<button data-action="questions">Important Questions</button><button data-action="keywords">Key Terms</button><button data-action="flashcards">Flashcards</button><button data-action="quiz">Quiz Me</button><button data-action="revision">Revision Plan</button><button data-action="weak">Weak Topics</button></div>
+<label style="font-weight:500"><input id="semanticToggle" type="checkbox" style="width:auto"> Semantic search (optional, downloads a multilingual model on first use; TF-IDF meaning search works without it)</label>
+<label for="concept">Explain a concept</label><div class="row"><input id="concept" placeholder="Write a concept from your document"><button id="explainBtn">Explain</button></div>
+<label for="question">Ask a question</label><div class="row"><input id="question" placeholder="Ask a question about your document"><button id="askBtn">Ask</button></div>
+</section>
+
+<section class="card"><h2>Result</h2><div id="result">No document yet. Add your document first, then choose Summary, Important Questions, Explain, or Ask.</div></section>
+<p class="small">Answers explain in simple words, use sentences from your document, and show the page number and section. German and English questions can search each other (for example Muster = sample/example)., so you can check them in your PDF. You can also ask about one page, for example: “What are the important questions on page 6?” If your document does not contain the answer, AskMyDocs says so instead of guessing. Scanned or handwritten pages are read with OCR in your browser (English and Hindi). Handwriting OCR can make mistakes, so check the page shown with each answer. Clear, straight, well-lit pages work best. Large PDFs: text pages read fast, even 500 pages. Scanned pages are OCR read one by one and can take a long time on a phone, so keep the tab open; OCR progress is saved in this browser, so uploading the same file again resumes. For a fully scanned 500-page book, splitting into chapters is faster and safer.</p>
+</main>
+<script>
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const SAMPLE=`Tokenization is the process of splitting text into smaller units called tokens. Tokens can be words, parts of words, or characters. Tokenization is an important first step in natural language processing because models work with tokens, not raw text.
+Bag of words represents a document by counting how often each word appears. It ignores word order, so it is simple but loses meaning about sequence. TF-IDF improves bag of words by giving rare and informative words a higher weight.
+BM25 is a ranking function for search. BM25 improves on TF-IDF by handling document length and repeated words better. Search systems use BM25 to rank documents for a query.
+Word embeddings represent words as dense vectors. Similar words have similar vectors, so embeddings capture some meaning. BERT is a transformer model trained with masked language modelling. BERT reads context from both sides of a word.`;
+let doc=null, sampleMode=false, seq=0, cards=[], cardIdx=0, cardFlip=false, quiz=[], quizIdx=0, quizReveal=false, checklist=[], weak=new Set(), known=new Set();
+const $=id=>document.getElementById(id);
+const STOP=new Set('the a an and or of to in is are was were be been being for on with as by at from this that these those it its into about what which who whom when where why how do does did can could should would may might must shall will i you he she we they my your his her our their me him them us am an der die das den dem des ein eine einen einem einer und oder von zu in ist sind war waren für mit als bei aus auf nicht sich es im am vom zum zur was warum wie welche welcher welchem unterschied zwischen beispiel erklaere erkläre bedeutung kya hai kyun kaise matlab'.split(' '));
+function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function setStatus(msg,type=''){const e=$('status');e.textContent=msg;e.className='status '+type}
+function setResult(html){$('result').innerHTML=html}
+function noDoc(){setStatus('Add a PDF, TXT, or pasted text first. Or try the sample notes.','error');setResult('No document yet. Add your document first, then choose Summary, Important Questions, Explain, or Ask.')}
+function clearState(msg){doc=null;sampleMode=false;cards=[];quiz=[];checklist=[];weak=new Set();known=new Set();$('paste').value='';$('concept').value='';$('question').value='';setStatus(msg||'Add a PDF, TXT, or pasted text first. Or try the sample notes.');setResult('No document yet. Add your document first, then choose Summary, Important Questions, Explain, or Ask.')}
+function tokens(t){return (t.toLowerCase().match(/[a-zà-öø-ÿß\u0900-\u097f0-9]+/gi)||[]).filter(w=>w.length>2&&!STOP.has(w))}
+function cleanText(t){return (t||'').replace(/\S?\s*THINK\s*&\s*GROW RICH\s*\S?/gi,' ').replace(/\s+/g,' ').trim()}
+function isHeading(line){const x=(line||'').trim().replace(/\.$/,'');if(x.length<3||x.length>90)return false;if(/^(chapter|part|section|unit|lecture|topic)(\s+topic)?\s+[0-9ivx]+(\s*[:.\-]\s*.+)?$/i.test(x))return true;
+if(/[.!?;,]$/.test(x))return false;if(/\.{3,}|["“”]|\b\d{2,3}$/.test(x))return false;if(/^(do you feel|click|buy|order|subscribe)/i.test(x))return false;
+if(/^\d+(\.\d+)*\s+[A-Z][A-Za-z0-9 ,&\-/()]+$/.test(x))return true;
+const words=x.split(/\s+/);if(words.length>9)return false;
+const title=words.filter(w=>/^[A-Z][a-z]/.test(w)||/^[A-Z]{2,}$/.test(w)||/^(of|and|the|in|on|for|to|a|an)$/i.test(w)).length;
+return title/words.length>=.75}
+function pageSection(lines,carried){const heads=(lines||[]).map(l=>l.trim().replace(/\.$/,'')).filter(isHeading);return heads.length?heads[0]:carried}
+function chunkText(name,text,page,section,startIdx){const clean=cleanText(text),chunks=[];let i=0;while(i<clean.length){let end=Math.min(clean.length,i+900);if(end<clean.length){const cut=Math.max(clean.lastIndexOf('. ',end),clean.lastIndexOf(' ',end));if(cut>i+400)end=cut+1}const part=clean.slice(i,end).trim();if(part)chunks.push({id:name+'#'+(startIdx+chunks.length),text:part,page:page||null,section:section||null,idx:startIdx+chunks.length});if(end>=clean.length)break;i=Math.max(end-120,i+1)}return chunks}
+function citeOf(x){if(!x)return'';if(x.page)return 'Page '+x.page+(x.section?' · '+x.section:'');
+if(sampleMode||doc&&doc.name==='sample-lecture')return 'Sample notes';if(doc&&doc.name==='pasted-text')return 'Pasted text';return doc?doc.name:''}
+function isContentsPage(lines,page,total){const ls=(lines||[]).map(l=>l.trim()).filter(Boolean);if(!ls.length)return false;
+const head=ls.slice(0,6).join(' ').toLowerCase();
+if(/\b(table of contents|contents|inhaltsverzeichnis|gliederung)\b/.test(head))return true;
+if(/^(outline|agenda|overview|topics|lecture outline)$/i.test(ls[0]))return true;
+const dotted=ls.filter(l=>/\.{3,}\s*\d*\s*$/.test(l)).length;
+if(dotted>=3&&dotted/ls.length>=.3)return true;
+const pageEnd=ls.filter(l=>l.length<95&&/\s\d{1,4}\s*$/.test(l)&&!/[.!?]$/.test(l)).length;
+if(pageEnd>=4&&pageEnd/ls.length>=.45)return true;
+const chapters=ls.filter(l=>/^(chapter|kapitel|unit|lecture|section|part|topic)\s+\d+/i.test(l)).length;
+if(chapters>=3&&chapters/ls.length>=.3)return true;
+const numbered=ls.filter(l=>/^\d+(\.\d+)*[.)]?\s+[A-Z]/.test(l)&&l.split(/\s+/).length<=9).length;
+if(numbered>=4&&numbered/ls.length>=.5&&page<=Math.max(3,Math.ceil(total*.25)))return true;
+if(page<=Math.max(3,Math.ceil(total*.1))&&/\b(preface|foreword|acknowledg|copyright|legal notice|praise for|dedication)\b/.test(head))return true;
+// title page: few short lines, no real sentence
+if(page===1&&total>2&&ls.length<=7&&ls.every(l=>l.split(/\s+/).length<=8)&&!ls.some(l=>/[.!?]$/.test(l)&&l.split(/\s+/).length>6))return true;
+return false}
+function loadDoc(name,text,isSample,pages,meta){const clean=cleanText(text);if(clean.length<80){doc=null;sampleMode=false;setStatus('This document has too little readable text, even after OCR. Please use a clearer scan, a text PDF, TXT, or paste the text.','error');setResult('No readable document loaded. Add a text PDF, TXT, or pasted text first.');return false}
+let chunks=[],pageList=null;
+if(pages&&pages.length){pageList=[];let carried=null;pages.forEach(p=>{const lines=p.lines&&p.lines.length?p.lines:[p.text];const junk=isContentsPage(lines,p.page,pages.length);const section=junk?null:pageSection(lines,carried);if(section)carried=section;const ptext=cleanText(p.text);pageList.push({page:p.page,text:ptext,lines,section:section||carried,junk});const pc=chunkText(name,ptext,p.page,section||carried,chunks.length);pc.forEach(c=>c.junk=junk);chunks=chunks.concat(pc)})}
+else chunks=chunkText(name,clean,null,null,0);
+doc={name,text:clean,chunks,pages:pageList,numPages:pageList?pageList.length:null,pagesRead:meta&&meta.pagesRead!=null?meta.pagesRead:(pageList?pageList.length:null),emptyPages:meta?meta.emptyPages||0:0,failedPages:meta?(meta.failedPages||[]):[],ocrPages:meta?meta.ocrPages||0:0,ocrFailed:meta?(meta.ocrFailed||[]):[],ocrLow:meta?(meta.ocrLow||[]):[]};sampleMode=!!isSample;cards=[];quiz=[];checklist=[];weak=new Set();known=new Set();cardIdx=quizIdx=0;$('concept').value='';$('question').value='';if(!isSample&&name!=='pasted-text')$('paste').value='';
+const pageNote=doc.numPages?(doc.pagesRead<doc.numPages?doc.pagesRead+' of '+doc.numPages+' pages read, ':doc.numPages+' pages read, '):'';
+const emptyNote=(doc.ocrPages?' OCR read '+doc.ocrPages+' scanned/handwritten page(s); handwriting OCR can make mistakes, check the page.':'')+(doc.ocrFailed.length?' OCR could not read page(s) '+doc.ocrFailed.join(', ')+', so answers may miss those pages.':'')+(doc.ocrLow.length?' OCR confidence was low on page(s) '+doc.ocrLow.join(', ')+'.':'')+(doc.emptyPages&&!doc.ocrPages?' '+doc.emptyPages+' page(s) had no readable text.':'');
+setStatus((sampleMode?'Sample notes loaded. ':'Document loaded: '+name+'. ')+pageNote+doc.chunks.length+' source chunks ready.'+emptyNote+' Now choose Summary, Important Questions, Explain, or Ask.','ok');
+setResult('Document ready: <strong>'+esc(name)+'</strong>\n'+pageNote+doc.chunks.length+' source chunks.'+emptyNote+' Choose Summary, Important Questions, Explain, or Ask.'+(doc.numPages?'\nYou can ask about one page, for example: “What are the important questions on page 6?”':''));return true}
+function sentences(){if(!doc)return[];if(doc._sentences)return doc._sentences;const out=[];doc.chunks.forEach(ch=>{(ch.text.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[]).forEach(s=>{s=s.trim();if(s.length>35){const o={text:s,source:ch.id,page:ch.page,section:ch.section,chunkIdx:ch.idx,junkPage:!!ch.junk,idx:out.length};o.cite=citeOf(o);out.push(o)}})});doc._sentences=out;return out}
+function isJunk(t){const x=t.trim(),low=x.toLowerCase();
+if(x.length<32)return true;
+if(/^(chapter|part|section|unit|lecture)\s+[0-9ivx]+\b/i.test(x)&&x.length<140)return true;
+if(/\b(table of contents|contents|preface|foreword|acknowledg|legal notice|disclaimer|copyright|all rights reserved|isbn|published by|re-published|free digital download|dedication|bibliography|index)\b/i.test(low))return true;
+if(/\b(do you feel frustrated|click here|buy now|order now|limited offer|subscribe now)\b/i.test(low))return true;
+if(/\b(praise for|testimonial|what (others|readers) (say|are saying)|reviews? for)\b/i.test(low))return true;
+if(/^(page|seite)\s+\d+\b/i.test(low)||/^\d{1,4}$/.test(x))return true;
+const words=x.split(/\s+/);const caps=words.filter(w=>/^[A-Z][A-Z'’-]+$/.test(w)).length;
+if(words.length<=14&&caps/words.length>.55)return true; // heading line
+if((x.match(/\bchapter\s+\d+/gi)||[]).length>=2)return true; // contents listing
+if(/\.\s*\.\s*\.|\.{4,}/.test(x))return true; // dotted contents leader
+const numberedEntries=(x.match(/(?:^|\s)\d+(\.\d+)*[.)]\s+[A-Z]/g)||[]).length;
+if(numberedEntries>=2)return true; // numbered contents/agenda list merged into one line
+const nums=(x.match(/\b\d{1,4}\b/g)||[]).length;
+if(nums>=4&&words.length<=40&&!/\b(is|are|was|were|means|because)\b/i.test(x))return true; // entry + page-number list
+const titleWords=words.filter(w=>/^[A-Z][a-z]+$/.test(w)).length;
+if(words.length>=6&&titleWords/words.length>.65&&!/\b(is|are|was|were|has|have|means|shows|gives|makes|uses)\b/i.test(x))return true; // heading list, no verb
+if(/^\d+(\.\d+)*[.)]?\s+/.test(x)&&x.length<110&&!/\b(is|are|was|were|means)\b/i.test(x))return true; // single contents entry
+return false}
+function bodySentences(){if(doc&&doc._body)return doc._body;const all=sentences();let body=all.filter(s=>!s.junkPage&&!isJunk(s.text));
+ // For large documents, front matter sits in early chunks: drop first 4% unless that empties body
+ if(doc&&doc.chunks.length>40){const cut=Math.floor(doc.chunks.length*.04);const later=body.filter(s=>s.chunkIdx>=cut);if(later.length>20)body=later}
+ if(!body.length)body=all.filter(s=>!isJunk(s.text));
+ const out=body.length?body:all;if(doc)doc._body=out;return out}
+function bodyText(){if(doc&&doc._bodyText)return doc._bodyText;const t=bodySentences().map(s=>s.text).join(' ');if(doc)doc._bodyText=t;return t}
+function freq(){if(doc&&doc._freq)return doc._freq;const f={};tokens(bodyText()).forEach(w=>f[w]=(f[w]||0)+1);if(doc)doc._freq=f;return f}
+function rankedSentences(){const f=freq();return bodySentences().map((s,i)=>{const ws=[...new Set(tokens(s.text))];let score=ws.reduce((a,w)=>a+Math.log(1+(f[w]||0)),0)/Math.max(4,Math.sqrt(ws.length));if(/\b(is|are|means|refers to|defined as|ist|sind|bedeutet)\b/i.test(s.text))score+=1.5;if(s.text.length>320)score-=2;if(/^["“]/.test(s.text.trim()))score-=2;return{...s,i,score}}).sort((a,b)=>b.score-a.score)}
+function summary(mode){if(!doc)return noDoc();const n=mode==='short'?3:8;const ranked=rankedSentences();const total=Math.max(...ranked.map(s=>s.i),1);let picked=[];const seen=new Set();
+for(let b=0;b<n;b++){const lo=total*b/n,hi=total*(b+1)/n;const usedPages=new Set(picked.map(x=>x.page));const cand=ranked.find(s=>s.i>=lo&&s.i<hi&&!seen.has(s.text.toLowerCase().slice(0,80))&&!usedPages.has(s.page))||ranked.find(s=>s.i>=lo&&s.i<hi&&!seen.has(s.text.toLowerCase().slice(0,80)));if(cand){picked.push(cand);seen.add(cand.text.toLowerCase().slice(0,80))}}
+for(const s of ranked){if(picked.length>=n)break;const k=s.text.toLowerCase().slice(0,80);if(!seen.has(k)){picked.push(s);seen.add(k)}}
+picked.sort((a,b)=>a.i-b.i);
+setResult('<strong>'+(mode==='short'?'Short summary':'Brief summary')+'</strong>\n\n'+picked.map(s=>'• '+esc(s.text)+' <span class="cite">['+esc(s.cite||s.source)+']</span>').join('\n\n'))}
+function keyTerms(n=15){if(!doc)return[];return Object.entries(freq()).sort((a,b)=>b[1]-a[1]).slice(0,n).map(x=>x[0])}
+function concepts(){if(!doc)return[];const scores=new Map();const BAD=new Set(['there','here','this','that','when','what','failure is','chapter']);const add=(name,p)=>{name=name.trim().replace(/\s+/g,' ');name=name.replace(/\b(\w+)(\s+\1\b)+/gi,'$1');if(name.length<3||name.length>45||STOP.has(name.toLowerCase())||BAD.has(name.toLowerCase()))return;const k=name.toLowerCase();if(!scores.has(k)||scores.get(k).p<p)scores.set(k,{name,p})};
+let m;const def=/\b([A-Z][A-Za-z0-9-]*(?:\s+(?:of|and|the|[A-Z][A-Za-z0-9-]*)){0,3})\s+(?:is|are|means|refers to)\b/g;while((m=def.exec(bodyText())))add(m[1],10);
+const cap=/\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3}|[A-Z]{2,}(?:-[A-Z0-9]+)?)\b/g;while((m=cap.exec(bodyText())))add(m[1],6);
+keyTerms(20).forEach(w=>add(w,2));const f=freq();return[...scores.values()].map(x=>({...x,total:x.p+Math.min(12,Math.log2(1+(f[x.name.toLowerCase()]||0))*2)})).sort((a,b)=>b.total-a.total).slice(0,12).map(x=>x.name)}
+function sourceFor(term){const rel=answerSentences(term);if(rel.length)return rel[0].cite;const ws=tokens(term);let best=null,bs=-1;doc.chunks.forEach(ch=>{const ct=new Set(tokens(ch.text));const s=ws.filter(w=>ct.has(w)).length;if(s>bs){bs=s;best=ch}});return citeOf(best||doc.chunks[0])}
+
+// --- Reasoning layer: glossary, multilingual expansion, context, intent ---
+// Glossary meaning is general language knowledge, always labelled separately
+// from document evidence. It never creates a fake citation.
+const GLOSSARY_ROWS=[
+['muster','sample','a sample, pattern, or one example / data point','One sentence, image, or student record can be one Muster; the model assigns it to a class.','pattern example data point नमूना उदाहरण'],
+['klasse','class','a class or category that examples are assigned to','Class 1 and class 0 are two possible labels for a Muster.','category label वर्ग श्रेणी'],
+['zielgröße','target variable','the target variable: the value or label the model should predict','In classification, the Zielgröße is often the class label.','zielgroesse target label output लक्ष्य'],
+['merkmal','feature','a feature or attribute used to describe an example','Word counts can be Merkmale of a text.','attribute characteristic विशेषता'],
+['verfahren','method','a method, procedure, or algorithm','A Verfahren is the step-by-step way a problem is solved.','procedure algorithm process विधि प्रक्रिया'],
+['datensatz','dataset','a dataset: a collection of examples','A Datensatz contains many Muster with their Merkmale.','data set डेटा'],
+['trainingsdaten','training data','examples used to train a model','','training set'],
+['testdaten','test data','examples used to check a trained model','','test set'],
+['modell','model','a model: a simplified system learned from data or rules','','मॉडल'],
+['klassifikation','classification','classification: assigning an example to a class','Classifying an email as spam or not spam is Klassifikation.','classify वर्गीकरण'],
+['regression','regression','regression: predicting a number, not a class','Predicting a price is regression.',''],
+['vorhersage','prediction','a prediction made by a model','','predict भविष्यवाणी'],
+['wahrscheinlichkeit','probability','probability: how likely something is, between 0 and 1','','likely संभावना'],
+['verteilung','distribution','a distribution: how values are spread out','','spread वितरण'],
+['stichprobe','sample','a sample taken from a larger population','','नमूना'],
+['grundgesamtheit','population','the whole population a sample comes from','',''],
+['hypothese','hypothesis','a hypothesis: a claim to be tested','','परिकल्पना'],
+['beweis','proof','a proof that a statement is true','','प्रमाण'],
+['satz','theorem','a theorem, or in language a sentence','In maths Satz can mean theorem; in language it means sentence.','sentence प्रमेय वाक्य'],
+['definition','definition','a definition: the exact meaning of a term','','परिभाषा'],
+['beispiel','example','an example that shows an idea','','उदाहरण'],
+['übung','exercise','an exercise or practice task','','uebung practice अभ्यास'],
+['aufgabe','task','a task, problem, or assignment','','problem assignment कार्य'],
+['lösung','solution','a solution or answer to a problem','','loesung answer समाधान'],
+['ansatz','approach','an approach or starting idea for solving something','','method दृष्टिकोण'],
+['eigenschaft','property','a property or characteristic','','characteristic गुण'],
+['voraussetzung','assumption','an assumption or prerequisite that must hold','','prerequisite शर्त'],
+['folgerung','consequence','a consequence or conclusion that follows','','conclusion निष्कर्ष'],
+['vergleich','comparison','a comparison between things','','compare तुलना'],
+['unterschied','difference','the difference between things','','different अंतर'],
+['vorteil','advantage','an advantage or benefit','','benefit लाभ'],
+['nachteil','disadvantage','a disadvantage or drawback','','drawback हानि'],
+['ursache','cause','a cause: the reason something happens','','reason कारण'],
+['wirkung','effect','an effect or impact','','impact प्रभाव'],
+['zusammenhang','relation','a relation or connection between ideas','','relationship connection संबंध'],
+['abhängigkeit','dependence','dependence: one thing depends on another','','abhaengigkeit dependent निर्भरता'],
+['unabhängigkeit','independence','independence: things do not depend on each other','','unabhaengigkeit independent स्वतंत्रता'],
+['variable','variable','a variable: a symbol that can take different values','','चर'],
+['funktion','function','a function: a rule that maps input to output','','फ़ंक्शन'],
+['gleichung','equation','an equation saying two sides are equal','','समीकरण'],
+['ableitung','derivative','a derivative: rate of change of a function','',''],
+['integral','integral','an integral: accumulated area / sum','',''],
+['matrix','matrix','a matrix: numbers arranged in rows and columns','','आव्यूह'],
+['vektor','vector','a vector: an ordered list of numbers with direction','','सदिश'],
+['menge','set','a set: a collection of elements','','समुच्चय'],
+['element','element','an element: one member of a set','','तत्व'],
+['aussage','statement','a statement or claim','','कथन'],
+['wahr','true','true','','सच'],
+['falsch','false','false or wrong','','गलत'],
+['genauigkeit','accuracy','accuracy: how often predictions are correct','','सटीकता'],
+['fehler','error','an error or mistake','','त्रुटि'],
+['verlust','loss','loss: a measure of how wrong predictions are','','हानि'],
+['kosten','cost','cost','','लागत'],
+['nutzen','utility','utility or benefit','','benefit उपयोगिता'],
+['entscheidung','decision','a decision','','निर्णय'],
+['grenze','boundary','a boundary or limit','','limit सीमा'],
+['schwelle','threshold','a threshold value where a decision changes','','दहलीज़'],
+['gewicht','weight','a weight: how strong an influence is in a model','','भार'],
+['parameter','parameter','a parameter: a value a model learns or is set with','','प्राचल'],
+['schätzung','estimate','an estimate of a value','','schaetzung अनुमान'],
+['mittelwert','mean','the mean or average value','','average औसत'],
+['varianz','variance','variance: how spread out values are','','प्रसरण'],
+['standardabweichung','standard deviation','standard deviation: typical distance from the mean','',''],
+['häufigkeit','frequency','frequency: how often something occurs','','haeufigkeit आवृत्ति'],
+['anteil','proportion','a proportion or share','','share अनुपात'],
+['sprache','language','language','','भाषा'],
+['wort','word','a word','','शब्द'],
+['bedeutung','meaning','meaning','','अर्थ'],
+['kontext','context','context: surrounding words or situation that give meaning','','संदर्भ'],
+['dokument','document','a document','','दस्तावेज़'],
+['seite','page','a page','','पृष्ठ'],
+['kapitel','chapter','a chapter','','अध्याय'],
+['abschnitt','section','a section or part of a text','','खंड'],
+['frage','question','a question','','प्रश्न'],
+['antwort','answer','an answer','','उत्तर'],
+['wichtig','important','important','','महत्वपूर्ण'],
+['lernen','learning','learning; in machine learning, learning patterns from data','','सीखना'],
+['wissen','knowledge','knowledge','','ज्ञान'],
+['tokenisierung','tokenization','splitting text into tokens (words or word pieces)','','tokens टोकन'],
+['einbettung','embedding','an embedding: a vector that represents meaning','','vector representation'],
+['ähnlichkeit','similarity','similarity: how alike two things are','','aehnlichkeit similar समानता'],
+['suche','search','search','','खोज'],
+['abfrage','query','a query or search request','',''],
+['rangfolge','ranking','ranking: ordering results by relevance','','rank'],
+['relevanz','relevance','relevance to a question or query','','relevant प्रासंगिकता'],
+['auswertung','evaluation','evaluation: measuring how good a system is','','evaluate मूल्यांकन'],
+['zusammenfassung','summary','a summary of the main points','','सारांश'],
+['prüfung','exam','an exam or test','','pruefung test परीक्षा'],
+['vorlesung','lecture','a lecture','','व्याख्यान'],
+['notizen','notes','notes','','नोट्स'],
+['inhalt','content','content: what a text contains','','सामग्री'],
+['grundlage','basics','basics or foundation','','grundlagen foundation आधार'],
+['einführung','introduction','an introduction','','einfuehrung परिचय'],
+['überblick','overview','an overview','','ueberblick सारांश'],
+['schritt','step','a step in a process','','चरण'],
+['ergebnis','result','a result','','परिणाम'],
+['ziel','goal','a goal or target','','target लक्ष्य'],
+['eingabe','input','input given to a system','','इनपुट'],
+['ausgabe','output','output produced by a system','','आउटपुट'],
+['regel','rule','a rule','','नियम'],
+['ausnahme','exception','an exception to a rule','','अपवाद'],
+['bedingung','condition','a condition that must hold','','शर्त'],
+['fall','case','a case or instance','','मामला'],
+['reihenfolge','order','order or sequence','','sequence क्रम'],
+['anzahl','number','number or count','','count संख्या'],
+['größe','size','size or magnitude','','groesse magnitude आकार'],
+['wert','value','a value','','मान'],
+['bereich','area','an area or field','','field क्षेत्र'],
+['thema','topic','a topic or subject','','विषय'],
+['begriff','term','a term or concept','','concept शब्द'],
+['konzept','concept','a concept or idea','','idea अवधारणा'],
+['idee','idea','an idea','','विचार'],
+['text','text','text','','पाठ'],
+['daten','data','data','','डेटा'],
+['information','information','information','','जानकारी'],
+['system','system','a system','','प्रणाली'],
+['prozess','process','a process','','प्रक्रिया'],
+['struktur','structure','structure','','संरचना'],
+['netzwerk','network','a network','','नेटवर्क'],
+['schicht','layer','a layer','','परत'],
+['knoten','node','a node in a graph or network','',''],
+['kante','edge','an edge connecting nodes','',''],
+['graph','graph','a graph of nodes and edges','',''],
+['baum','tree','a tree structure','','पेड़'],
+['wurzel','root','a root','','जड़'],
+['blatt','leaf','a leaf, or a sheet of paper','','पत्ता'],
+['patient','patient','a patient','','मरीज़'],
+['krankheit','disease','a disease or illness','','बीमारी'],
+['behandlung','treatment','treatment','','उपचार'],
+['zelle','cell','a cell','','कोशिका'],
+['pflanze','plant','a plant','','पौधा'],
+['licht','light','light','','प्रकाश'],
+['energie','energy','energy','','ऊर्जा'],
+['kraft','force','force or strength','','बल'],
+['bewegung','movement','movement or motion','','गति'],
+['geschwindigkeit','speed','speed or velocity','','velocity गति'],
+['masse','mass','mass','','द्रव्यमान'],
+['druck','pressure','pressure','','दबाव'],
+['temperatur','temperature','temperature','','तापमान'],
+['markt','market','a market','','बाज़ार'],
+['preis','price','price','','कीमत'],
+['unternehmen','company','a company or enterprise','','कंपनी'],
+['kunde','customer','a customer','','ग्राहक'],
+['vertrag','contract','a contract','','अनुबंध'],
+['recht','law','law or right','','कानून'],
+['gesetz','law','a law or statute','','कानून'],
+['geschichte','history','history, or a story','','इतिहास'],
+['gesellschaft','society','society','','समाज'],
+['regierung','government','government','','सरकार'],
+['wahl','election','an election or choice','','चुनाव'],
+['krieg','war','war','','युद्ध'],
+['frieden','peace','peace','','शांति']
+];
+function normTerm(t){return (t||'').toLowerCase().trim().replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
+const GLOSSARY=new Map();
+GLOSSARY_ROWS.forEach(r=>{const e={de:r[0],en:r[1],meaning:r[2],example:r[3]||'',syn:(r[4]||'').split(/\s+/).filter(Boolean)};
+ [r[0],r[1],...e.syn].forEach(k=>{const nk=normTerm(k);if(nk&&!GLOSSARY.has(nk))GLOSSARY.set(nk,e)})});
+function glossaryFor(term){const t=normTerm(term);if(GLOSSARY.has(t))return GLOSSARY.get(t);
+ const ws=tokens(term);for(const w of ws){if(GLOSSARY.has(normTerm(w)))return GLOSSARY.get(normTerm(w))}
+ // German compounds: zielgroesse contains groesse, trainingsdaten contains daten
+ for(const [k,e] of GLOSSARY){if(k.length>=5&&t.includes(k))return e}return null}
+function expandGroups(term){return tokens(term).map(w=>{const e=glossaryFor(w);const set=new Set([w]);
+ if(e){[e.de,e.en,...e.syn].forEach(x=>tokens(x).forEach(y=>set.add(y)));set.add(normTerm(e.de));set.add(normTerm(e.en))}
+ // light stemming variants
+ if(w.length>5&&w.endsWith('en'))set.add(w.slice(0,-2));if(w.length>4&&w.endsWith('s'))set.add(w.slice(0,-1));
+ return[...set].filter(x=>x.length>2)})}
+function expandTokens(term){return[...new Set(expandGroups(term).flat())]}
+function expandQueryText(term){return expandTokens(term).join(' ')}
+function termInDoc(term){if(!doc)return false;const groups=expandGroups(term);if(!groups.length)return false;
+ const body=new Set(tokens(bodyText()));const raw=normTerm(bodyText());const squashed=raw.replace(/[^a-z0-9\u0900-\u097f]/g,'');
+ const matched=groups.filter(g=>g.some(w=>body.has(w)||raw.includes(normTerm(w))||squashed.includes(normTerm(w).replace(/[^a-z0-9\u0900-\u097f]/g,'')))).length;
+ return matched>=Math.ceil(groups.length*.66)}
+function sentenceIndex(){if(doc._sidx)return doc._sidx;const body=bodySentences();const df={};
+ body.forEach(s=>{s._ws=s._ws||new Set(tokens(s.text));s._ws.forEach(w=>df[w]=(df[w]||0)+1)});
+ doc._sidx={df,n:body.length};return doc._sidx}
+function semanticScore(term,s){const ix=sentenceIndex();const q=expandTokens(term);if(!q.length)return 0;
+ let dot=0,qn=0,sn=0;const idf=w=>Math.log(1+ix.n/(1+(ix.df[w]||0)));
+ q.forEach(w=>{const v=idf(w)*.8;qn+=v*v;if(s._ws&&s._ws.has(w))dot+=v*idf(w)});
+ if(s._ws)s._ws.forEach(w=>{const v=idf(w);sn+=v*v});
+ return dot/Math.max(.001,Math.sqrt(qn)*Math.sqrt(sn))}
+let semanticPipe=null,semanticFailed=false;
+async function maybeSemanticRerank(query,rel){const t=$('semanticToggle');if(!t||!t.checked||!rel||rel.length<2||semanticFailed)return rel;
+ try{setStatus('Semantic search: loading multilingual model (first time can take a while)...');
+  if(!semanticPipe){const mod=await withTimeout(import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2'),60000,'semantic-timeout');
+   semanticPipe=await withTimeout(mod.pipeline('feature-extraction','Xenova/paraphrase-multilingual-MiniLM-L12-v2',{quantized:true}),180000,'semantic-timeout')}
+  const texts=[query,...rel.map(s=>s.text)];
+  const out=await withTimeout(semanticPipe(texts,{pooling:'mean',normalize:true}),60000,'semantic-timeout');
+  const dim=out.dims[out.dims.length-1];const vec=i=>Array.from(out.data.slice(i*dim,(i+1)*dim));
+  const qv=vec(0);rel.forEach((s,i)=>{const v=vec(i+1);s._sem=qv.reduce((a,x,j)=>a+x*v[j],0)});
+  setStatus('Semantic search used (multilingual model). Answers still cite your document.','ok');
+  return[...rel].sort((a,b)=>(b._sem||0)-(a._sem||0))}
+ catch(e){semanticFailed=true;setStatus('Semantic model could not load, using TF-IDF meaning search instead.','error');return rel}}
+function contextAround(rel,max){const all=sentences();const seen=new Set(rel.map(s=>s.text));const out=[];
+ rel.slice(0,2).forEach(s=>{[-1,1].forEach(d=>{const n=all[s.idx+d];if(n&&!n.junkPage&&!isJunk(n.text)&&n.text.replace(/[^A-Za-zÀ-ÿß\u0900-\u097f]/g,'').length>30&&!seen.has(n.text)&&out.length<(max||2)){seen.add(n.text);out.push(n)}})});return out}
+function connectedIdeas(rel,concept){const text=rel.map(s=>s.text).join(' ');const found=[];
+ GLOSSARY_ROWS.forEach(r=>{if(normTerm(r[0])===normTerm(concept)||normTerm(r[1])===normTerm(concept))return;
+  if(new RegExp('\\b'+r[0].replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(text)&&found.length<5)found.push(r[0]+' ('+r[1]+')')});
+ return found}
+function intentOf(q){const x=q.toLowerCase();
+ if(/\b(compare|comparison|difference|different|versus|vs\.?|unterschied|vergleich|antar)\b/.test(x))return'compare';
+ if(/\b(why|reason|purpose|warum|wieso|kyun|karan)\b/.test(x))return'why';
+ if(/\b(how|steps?|process|wie|kaise|verfahren)\b/.test(x))return'how';
+ if(/\b(example|instance|beispiel|udaharan|for instance)\b/.test(x))return'example';
+ if(/\b(cause|effect|result of|ursache|wirkung|folge)\b/.test(x))return'cause';
+ if(/\b(what is|what does|meaning|define|definition|was ist|was bedeutet|bedeutung|kya hai|matlab|explain|erklaere|erkläre)\b/.test(x))return'definition';
+ return'general'}
+function cleanConcept(q){return q.replace(/[?.!]+$/,'')
+ .replace(/^(what is|what does|what are|define|explain|describe|meaning of|was ist|was bedeutet|erklaere|erkläre|beschreibe|kya hai|matlab)\s+(the\s+|a\s+|an\s+|der\s+|die\s+|das\s+)?/i,'')
+ .replace(/\s+(mean|means|bedeutet|hai|in this document|in my notes|in the document)$/i,'').trim()}
+function compareParts(q){let m=q.match(/(?:compare|comparison of|difference between|unterschied zwischen|vergleich von)\s+(.+?)\s+(?:and|und|with|mit)\s+(.+?)[?.!]*$/i);
+ if(!m)m=q.match(/^(.+?)\s+(?:vs\.?|versus|gegen)\s+(.+?)[?.!]*$/i);
+ if(!m)return null;return[cleanConcept(m[1]),cleanConcept(m[2])]}
+function trimEvidence(text,concept){let t=text.replace(/\s+/g,' ').trim();if(t.length<=340)return t;
+ const terms=concept?expandTokens(concept):[];let at=-1;const low=t.toLowerCase();
+ for(const w of terms){const i=low.indexOf(w.toLowerCase());if(i>=0&&(at<0||i<at))at=i}
+ if(at<0)at=0;const start=Math.max(0,at-130),end=Math.min(t.length,start+340);
+ return (start>0?'…':'')+t.slice(start,end)+(end<t.length?'…':'')}
+function evidenceHtml(rel,concept){return rel.map(s=>'• '+esc(trimEvidence(s.text,concept))+' <span class="cite">['+esc(s.cite||s.source)+']</span>').join('\n\n')}
+function reasoningHtml(concept,rel,intent){const g=glossaryFor(concept);let html='<strong>'+esc(concept)+'</strong>\n\n';
+ if(g)html+='<strong>Simple meaning</strong> (general word meaning, not a quote): '+esc(g.de)+' = '+esc(g.en)+', '+esc(g.meaning)+'.\n\n';
+ else if(rel.length)html+='<strong>Simple meaning from your notes:</strong> '+esc(rel[0].text)+' <span class="cite">['+esc(rel[0].cite||rel[0].source)+']</span>\n\n';
+ html+='<strong>In your document</strong>\n'+evidenceHtml(rel,concept);
+ const ctx=contextAround(rel,2);
+ if(ctx.length)html+='\n\n<strong>Context around it</strong>\n'+evidenceHtml(ctx,concept);
+ const ex=rel.find(s=>/\b(example|for instance|beispiel|z\.?\s?b\.?)\b/i.test(s.text));
+ if(ex)html+='\n\n<strong>Example from your document</strong>\n• '+esc(ex.text)+' <span class="cite">['+esc(ex.cite||ex.source)+']</span>';
+ else if(g&&g.example)html+='\n\n<strong>Simple example</strong> (general, to understand the word): '+esc(g.example);
+ const ideas=connectedIdeas([...rel,...ctx],concept);
+ if(ideas.length)html+='\n\n<strong>Connected ideas in your notes:</strong> '+esc(ideas.join(', '))+'.';
+ if(intent==='why')html+='\n\n<strong>Why it matters:</strong> check the reason words in the lines above (because / therefore / weil / deshalb). If your notes give no reason, AskMyDocs will not invent one.';
+ if(intent==='how')html+='\n\n<strong>How to read it:</strong> follow the steps in the order your notes give them, then check the cited page.';
+ return html}
+
+function explainScore(s,ws){const low=' '+s.text.toLowerCase()+' ';let sc=0;
+ws.forEach(w=>{if(low.includes(' '+w+' ')||low.includes(' '+w+'s '))sc+=3});
+if(new RegExp('\\b('+ws.join('|')+')\\s+(is|are|means|refers to|was|were)\\b','i').test(s.text))sc+=14;
+if(/\b(is|are|means|refers to|defined as|because|therefore|so that|ist|sind|bedeutet)\b/i.test(s.text))sc+=2;
+sc+=Math.min(3,s.text.length/120);if(s.text.length>420)sc-=2;const caps=(s.text.match(/\b[A-Z]{3,}\b/g)||[]).length;sc-=Math.min(6,caps);if(/\bchapter\s+\d+/i.test(s.text))sc-=8;if(new RegExp('^'+ws[0]+'\\b','i').test(s.text.trim()))sc+=6;
+const nums=(s.text.match(/\b\d{1,4}\b/g)||[]).length;sc-=Math.min(10,nums*2);
+if(!/\b(is|are|was|were|has|have|means|shows|gives|makes|uses|absorbs|releases|produces|contains|ist|sind)\b/i.test(s.text))sc-=6;
+if(s.junkPage)sc-=50;return sc}
+function answerSentences(term,boostWords){const groups=expandGroups(term);if(!groups.length)return[];
+const ws=expandTokens(term);const boost=boostWords||[];
+return bodySentences().map(s=>{s._ws=s._ws||new Set(tokens(s.text));
+ const matched=groups.filter(g=>g.some(w=>s._ws.has(w))).length;
+ if(!matched)return null;
+ let sc=explainScore(s,ws)+matched*8+semanticScore(term,s)*18;
+ const orig=tokens(term);orig.forEach(w=>{if(s._ws.has(w))sc+=22});
+ const ge=glossaryFor(term);if(ge){tokens(ge.de+' '+ge.en).forEach(w=>{if(s._ws.has(w))sc+=16})}
+ if(orig.length>1&&s.text.toLowerCase().includes(term.toLowerCase()))sc+=25;
+ boost.forEach(w=>{if(s._ws.has(w))sc+=6});
+ if(boost.length&&!boost.some(w=>s._ws.has(w)))sc-=4;
+ return{...s,sc,matched}}).filter(Boolean)
+ .filter(s=>groups.length<2||s.matched>=Math.ceil(groups.length*.5))
+ .sort((a,b)=>b.sc-a.sc).slice(0,3)}
+function questionObjects(){const cs=concepts().slice(0,10);const out=[];
+cs.slice(0,4).forEach(c=>out.push({group:'Definition',q:`What is ${c}?`,concept:c,cite:sourceFor(c)}));
+cs.slice(0,4).forEach(c=>out.push({group:'Explain',q:`Explain ${c}. Why is it important in this topic?`,concept:c,cite:sourceFor(c)}));
+for(let i=0;i+1<Math.min(cs.length,6);i+=2)out.push({group:'Compare',q:`Compare ${cs[i]} and ${cs[i+1]}. What is the main difference?`,concept:cs[i]+' '+cs[i+1],cite:sourceFor(cs[i])});
+return out}
+function questions(){if(!doc)return noDoc();const qs=questionObjects();if(!qs.length){setResult('I could not find clear concepts in this document. Try a longer document.');return}
+let html='<strong>Important questions</strong>\n';['Definition','Explain','Compare'].forEach(g=>{const list=qs.filter(x=>x.group===g);if(list.length)html+='\n<strong>'+g+'</strong>\n'+list.map((x,i)=>(i+1)+'. '+esc(x.q)+' <span class="cite">['+esc(x.cite||x.source)+']</span>').join('\n')+'\n'});
+setResult(html+'\nAnswer in your own words, then check the page in your PDF. Use Quiz Me to test yourself.')}
+function buildCards(){cards=concepts().slice(0,10).map(c=>({term:c,back:answerSentences(c),cite:sourceFor(c)}));cardIdx=0;cardFlip=false}
+function showCard(){if(!doc)return noDoc();if(!cards.length)buildCards();if(!cards.length){setResult('No clear concepts found for flashcards. Try a longer document.');return}
+const c=cards[cardIdx];let html='<strong>Flashcard '+(cardIdx+1)+' / '+cards.length+'</strong>\n\n';
+if(!cardFlip)html+='<div style="font-size:28px;font-weight:800;padding:24px 0">'+esc(c.term)+'</div>Think of the definition, then flip.';
+else html+=(c.back.length?c.back.map(s=>esc(s.text)+' <span class="cite">['+esc(s.cite||s.source)+']</span>').join('\n\n'):'Source: <span class="cite">['+esc(c.cite||c.source)+']</span>');
+html+='\n\n<div class="row"><button onclick="flipCard()">'+(cardFlip?'Show term':'Flip card')+'</button><button class="secondary" onclick="nextCard(-1)">Previous</button><button class="secondary" onclick="nextCard(1)">Next</button><button class="secondary" onclick="markTopic(\''+esc(c.term).replace(/'/g,"\\'")+'\',true)">I know this</button><button class="secondary" onclick="markTopic(\''+esc(c.term).replace(/'/g,"\\'")+'\',false)">Weak topic</button></div>';
+setResult(html)}
+window.flipCard=()=>{cardFlip=!cardFlip;showCard()};
+window.nextCard=d=>{cardIdx=(cardIdx+d+cards.length)%cards.length;cardFlip=false;showCard()};
+window.markTopic=(term,ok)=>{if(ok){known.add(term);weak.delete(term)}else{weak.add(term);known.delete(term)}setStatus(ok?'Marked known: '+term:'Marked weak topic: '+term,'ok')};
+function showQuiz(){if(!doc)return noDoc();if(!quiz.length){quiz=questionObjects();quizIdx=0;quizReveal=false}if(!quiz.length){setResult('No quiz questions found. Try a longer document.');return}
+const x=quiz[quizIdx];let html='<strong>Quiz Me '+(quizIdx+1)+' / '+quiz.length+' · '+esc(x.group)+'</strong>\n\n<div style="font-size:20px;font-weight:700">'+esc(x.q)+'</div>\n\nType or think your answer first.';
+html+='\n\n<textarea id="quizAnswer" placeholder="Write your answer here..."></textarea>';
+if(quizReveal){const ans=answerSentences(x.concept);html+='\n\n<strong>Source answer</strong>\n'+(ans.length?ans.map(s=>esc(s.text)+' <span class="cite">['+esc(s.cite||s.source)+']</span>').join('\n\n'):'Check source <span class="cite">['+esc(x.cite||x.source)+']</span>')}
+html+='\n\n<div class="row"><button onclick="revealQuiz()">Reveal source answer</button><button class="secondary" onclick="markTopic(\''+esc(x.concept).replace(/'/g,"\\'")+'\',true);nextQuiz()">I know</button><button class="secondary" onclick="markTopic(\''+esc(x.concept).replace(/'/g,"\\'")+'\',false);nextQuiz()">I don\'t know</button><button class="secondary" onclick="nextQuiz()">Next question</button></div>';
+setResult(html)}
+window.revealQuiz=()=>{quizReveal=true;showQuiz()};
+window.nextQuiz=()=>{quizIdx=(quizIdx+1)%quiz.length;quizReveal=false;showQuiz()};
+function showRevision(){if(!doc)return noDoc();if(!checklist.length)checklist=concepts().slice(0,10).map((c,i)=>({topic:c,priority:i<3?'High':i<7?'Medium':'Low',done:false,cite:sourceFor(c)}));
+const done=checklist.filter(x=>x.done).length;let html='<strong>Revision plan</strong>\nProgress: '+done+' / '+checklist.length+' topics done\n\n';
+html+=checklist.map((x,i)=>'<label style="font-weight:500"><input type="checkbox" style="width:auto" '+(x.done?'checked':'')+' onchange="toggleTopic('+i+')"> '+esc(x.topic)+' · '+x.priority+' priority <span class="cite">['+esc(x.cite||x.source)+']</span></label>').join('\n');
+html+='\n\nStart with High priority. Use Flashcards and Quiz Me, then tick the topic.';
+setResult(html)}
+window.toggleTopic=i=>{checklist[i].done=!checklist[i].done;showRevision()};
+function showWeak(){if(!doc)return noDoc();const covered=concepts().slice(0,12);
+let html='<strong>Coverage and weak topics</strong>\n\nTopics covered in your document:\n'+covered.map(esc).join(', ');
+html+='\n\n<strong>Weak topics to revise again:</strong>\n'+(weak.size?[...weak].map(x=>'• '+esc(x)).join('\n'):'None marked yet. Use Flashcards or Quiz Me and mark “I don\'t know”.');
+html+='\n\n<strong>Known topics:</strong>\n'+(known.size?[...known].map(x=>'• '+esc(x)).join('\n'):'None marked yet.');
+setResult(html)}
+function chunkIndex(){if(doc._index)return doc._index;const df={};let totalLen=0;
+ const items=doc.chunks.map(ch=>{const ws=tokens(ch.text);const tf={};ws.forEach(w=>tf[w]=(tf[w]||0)+1);
+  Object.keys(tf).forEach(w=>df[w]=(df[w]||0)+1);totalLen+=ws.length;return{ch,tf,len:ws.length}});
+ doc._index={items,df,avg:totalLen/Math.max(1,items.length),n:items.length};return doc._index}
+function rankChunks(query){const q=expandTokens(query);const groups=expandGroups(query);if(!q.length)return[];
+ const ix=chunkIndex();
+ return ix.items.filter(x=>!x.ch.junk).map(x=>{let score=0;
+  q.forEach(w=>{if(!x.tf[w])return;const idf=Math.log(1+(ix.n-(ix.df[w]||0)+.5)/((ix.df[w]||0)+.5));
+   score+=idf*(x.tf[w]*2.2)/(x.tf[w]+1.2*(.25+.75*x.len/ix.avg))});
+  const cover=groups.length?groups.filter(g=>g.some(w=>x.tf[w])).length/groups.length:0;
+  return{ch:x.ch,score:score*(isJunk(x.ch.text.slice(0,200))?.1:1),cover}}).sort((a,b)=>b.score-a.score)}
+const NUMWORDS={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,first:1,second:2,third:3,fourth:4,fifth:5,sixth:6,seventh:7,eighth:8,ninth:9,tenth:10};
+function parsePageRef(q){const num='(\\d+|'+Object.keys(NUMWORDS).join('|')+')';let m=q.match(new RegExp('\\b(?:pages?|seite)\\s*(?:number|no\\.?|num\\.?)?\\s*'+num+'(?:\\s*(?:-|–|to|and|bis)\\s*'+num+')?','i'));
+if(!m)m=q.match(new RegExp('\\b'+num+'(?:st|nd|rd|th)?\\s+(?:page|seite)\\b','i'));
+if(!m)return null;const val=v=>/^\d+$/.test(v)?parseInt(v,10):NUMWORDS[v.toLowerCase()];
+const start=val(m[1]),end=m[2]?val(m[2]):start;return{start:Math.min(start,end),end:Math.max(start,end),raw:m[0]}}
+function pageLabel(ref){return ref.start===ref.end?'Page '+ref.start:'Pages '+ref.start+'–'+ref.end}
+function listedQuestions(pg){const out=[],seen=new Set();const add=q=>{q=q.replace(/\s+/g,' ').trim();const k=q.toLowerCase();if(q.length>14&&!/do you feel frustrated|click here|buy now|order now|subscribe now/i.test(q)&&!/\.{3,}/.test(q)&&!seen.has(k)){seen.add(k);out.push(q)}};
+(pg.text.match(/[^.!?]*\?/g)||[]).forEach(s=>{s=s.trim();const cut=Math.max(s.lastIndexOf('. '),s.lastIndexOf(': '));if(cut>0&&s.length-cut>20)s=s.slice(cut+2);add(s)});
+(pg.lines||[]).forEach(l=>{const m=l.trim().match(/^(?:q\s*)?\d{1,2}[.)]\s+(.+)$/i);if(m&&/^(what|why|how|when|where|which|who|explain|describe|compare|define|discuss|list|state|derive|prove)\b/i.test(m[1].trim()))add(m[1].trim())});
+if(/important questions|exam questions|revision questions/i.test(pg.text)){(pg.text.match(/[^.!?]+[.!?]+/g)||[]).forEach(s=>{s=s.trim();if(/^(explain|describe|compare|define|discuss|list|state|derive|prove)\b/i.test(s))add(s)})}
+return out}
+function pageTopic(pg){if(pg.section)return pg.section;const head=(pg.lines||[]).map(l=>l.trim()).find(isHeading);if(head)return head;
+const s=sentences().find(x=>x.page===pg.page&&!isJunk(x.text));return s?s.text.slice(0,140):'No clear heading on this page'}
+function answerPageQuery(q,ref){if(!doc.pages){setResult('Page numbers work with an uploaded PDF.\n\nThis document was '+(sampleMode?'sample notes':'pasted text')+', so it has no page numbers. Upload the PDF to ask about a page.');return}
+if(ref.start>doc.numPages){setResult('I do not know from your notes.\n\nThis PDF has '+doc.numPages+' pages, so there is no '+pageLabel(ref)+'.');return}
+const pgs=doc.pages.filter(p=>p.page>=ref.start&&p.page<=ref.end);
+const wantsQuestions=/\b(important|exam|study|revision|practice)?\s*questions?\b/i.test(q)&&/\b(important|exam|listed|mentioned|given|present|on|in)\b/i.test(q);
+if(wantsQuestions){const found=[];pgs.forEach(pg=>listedQuestions(pg).forEach(x=>found.push({q:x,pg})));
+if(found.length){setResult('<strong>Important questions on '+pageLabel(ref)+'</strong>\n\n'+found.map((x,i)=>(i+1)+'. '+esc(x.q)+' <span class="cite">[Page '+x.pg.page+(x.pg.section?' · '+esc(x.pg.section):'')+']</span>').join('\n'));return}
+const pg=pgs[0];const key=sentences().filter(s=>s.page>=ref.start&&s.page<=ref.end&&!isJunk(s.text)).slice(0,3);
+setResult('No important questions found on '+pageLabel(ref)+'.\n\n<strong>Page topic:</strong> '+esc(pageTopic(pg))+' <span class="cite">[Page '+pg.page+']</span>'+(key.length?'\n\nKey lines on this page:\n'+key.map(s=>'• '+esc(s.text)+' <span class="cite">['+esc(s.cite)+']</span>').join('\n'):''));return}
+const stripped=q.replace(ref.raw,' ').replace(/\b(page|seite|number|important|questions?|mentioned|listed|given|present)\b/gi,' ');
+const terms=tokens(stripped);const pageSents=sentences().filter(s=>s.page>=ref.start&&s.page<=ref.end&&!isJunk(s.text));
+if(!terms.length){const key=pageSents.slice(0,4);setResult('<strong>What is on '+pageLabel(ref)+'</strong>\n\n<strong>Page topic:</strong> '+esc(pageTopic(pgs[0]))+'\n\n'+key.map(s=>'• '+esc(s.text)+' <span class="cite">['+esc(s.cite)+']</span>').join('\n'));return}
+const rel=pageSents.filter(s=>terms.some(w=>new Set(tokens(s.text)).has(w))).map(s=>({...s,sc:explainScore(s,terms)})).sort((a,b)=>b.sc-a.sc).slice(0,3);
+if(!rel.length){setResult('I do not know from '+pageLabel(ref)+'.\n\nThat is not clearly mentioned on '+pageLabel(ref)+'. Page topic: '+esc(pageTopic(pgs[0]))+' <span class="cite">[Page '+pgs[0].page+']</span>');return}
+setResult('<strong>Answer from '+pageLabel(ref)+' only</strong>\n\n'+rel.map(s=>esc(s.text)+' <span class="cite">['+esc(s.cite)+']</span>').join('\n\n'))}
+async function explain(){if(!doc)return noDoc();let concept=$('concept').value.trim();if(!concept){setResult('Write a concept from your document first.');return}
+concept=cleanConcept(concept)||concept;
+const pref=parsePageRef(concept);if(pref){concept=concept.replace(pref.raw,' ').replace(/\s+/g,' ').trim();if(!concept){answerPageQuery('What is on '+pageLabel(pref),pref);return}
+if(!doc.pages){answerPageQuery(concept,pref);return}
+const rel=answerSentences(concept).filter(s=>s.page>=pref.start&&s.page<=pref.end);
+if(!rel.length){const g=glossaryFor(concept);setResult('I do not know from '+pageLabel(pref)+'.\n\n“'+esc(concept)+'” is not clearly explained on '+pageLabel(pref)+'.'+(g?'\n\n<strong>General word meaning</strong> (not from this page): '+esc(g.de)+' = '+esc(g.en)+', '+esc(g.meaning)+'.':''));return}
+setResult('<strong>Explain: '+esc(concept)+' ('+pageLabel(pref)+' only)</strong>\n\n'+reasoningHtml(concept,rel,'definition'));return}
+if(!termInDoc(concept)){const g=glossaryFor(concept);
+ setResult('I do not know from your notes.\n\n“'+esc(concept)+'” is not clearly present in this document.'+(g?'\n\n<strong>General word meaning</strong> (not from your document): '+esc(g.de)+' = '+esc(g.en)+', '+esc(g.meaning)+'.'+(g.example?'\nSimple example: '+esc(g.example):''):''));
+ return}
+let rel=answerSentences(concept);
+if(!rel.length){const g=glossaryFor(concept);setResult('I do not know from your notes.\n\n“'+esc(concept)+'” is mentioned, but this document does not clearly explain it.'+(g?'\n\n<strong>General word meaning</strong> (not a document quote): '+esc(g.de)+' = '+esc(g.en)+', '+esc(g.meaning)+'.':''));return}
+rel=await maybeSemanticRerank(concept,rel);
+setResult('<strong>Explain</strong>\n\n'+reasoningHtml(concept,rel,'definition'))}
+async function ask(){if(!doc)return noDoc();const q=$('question').value.trim();if(!q){setResult('Write a question about your document first.');return}
+const pref=parsePageRef(q);if(pref){answerPageQuery(q,pref);return}
+const intent=intentOf(q);
+if(intent==='compare'){const parts=compareParts(q);
+ if(parts){const [a,b]=parts;const ra=answerSentences(a),rb=answerSentences(b);
+  if(!termInDoc(a)||!termInDoc(b)||!ra.length||!rb.length){setResult('I do not know from your notes.\n\nYour document does not clearly explain both “'+esc(a)+'” and “'+esc(b)+'”, so I will not invent a comparison.');return}
+  const ga=glossaryFor(a),gb=glossaryFor(b);
+  let html='<strong>Compare: '+esc(a)+' vs '+esc(b)+'</strong>\n\n';
+  if(ga)html+='<strong>'+esc(a)+'</strong> simple meaning: '+esc(ga.meaning)+'.\n';
+  if(gb)html+='<strong>'+esc(b)+'</strong> simple meaning: '+esc(gb.meaning)+'.\n';
+  html+='\n<strong>'+esc(a)+' in your document</strong>\n'+evidenceHtml(ra.slice(0,2),a);
+  html+='\n\n<strong>'+esc(b)+' in your document</strong>\n'+evidenceHtml(rb.slice(0,2),b);
+  html+='\n\n<strong>Main difference to remember:</strong> '+(ga&&gb?esc(a)+' is about '+esc(ga.en)+', while '+esc(b)+' is about '+esc(gb.en)+'. Check both cited pages in your PDF.':'use the definition lines above and check both cited pages in your PDF.');
+  setResult(html);return}}
+if(intent==='definition'){const concept=cleanConcept(q);$('concept').value=concept;await explain();return}
+const boost=intent==='why'?['because','therefore','reason','purpose','weil','deshalb','daher','wichtig','important','so']:
+ intent==='how'?['first','then','step','steps','zuerst','dann','verfahren','process','method','algorithm']:
+ intent==='example'?['example','instance','beispiel','such']:
+ intent==='cause'?['because','therefore','cause','effect','result','ursache','wirkung','folge','deshalb']:[];
+const ranked=rankChunks(q);
+if(!ranked.length||ranked[0].cover<.34||ranked[0].score<=0){setResult('I do not know from your notes.\n\nYour document does not clearly contain this answer.');return}
+let rel=answerSentences(q,boost).filter(s=>s.sc>0);
+if(!rel.length){setResult('I do not know from your notes.\n\nYour document does not clearly contain this answer.');return}
+rel=await maybeSemanticRerank(q,rel);
+const concept=cleanConcept(q.replace(/^(why|how|warum|wie|kyun|kaise)\s+(is|are|does|do|ist|sind|wird)?\s*/i,''));
+let html='<strong>Answer from your document</strong> ('+intent+')\n\n'+evidenceHtml(rel,q);
+const ctx=contextAround(rel,2);if(ctx.length)html+='\n\n<strong>Context around it</strong>\n'+evidenceHtml(ctx,concept);
+if(intent==='why'&&!rel.some(s=>/\b(because|therefore|reason|weil|deshalb|daher|purpose)\b/i.test(s.text)))
+ html+='\n\nYour notes show this topic, but do not state the reason clearly. I will not invent a reason.';
+if(intent==='example'&&!rel.some(s=>/\b(example|instance|beispiel)\b/i.test(s.text))){const g=glossaryFor(concept);
+ if(g&&g.example)html+='\n\n<strong>Simple example</strong> (general, not from your document): '+esc(g.example)}
+const ideas=connectedIdeas([...rel,...ctx],concept);
+if(ideas.length)html+='\n\n<strong>Connected ideas in your notes:</strong> '+esc(ideas.join(', '))+'.';
+setResult(html)}
+function setProgress(done,total){const w=$('progressWrap'),b=$('progressBar');if(!total){w.style.display='none';b.style.width='0';return}w.style.display='block';b.style.width=Math.round(done/total*100)+'%'}
+function uploadError(title,help){doc=null;sampleMode=false;cards=[];quiz=[];checklist=[];setProgress(0,0);setStatus(title+' '+help,'error');setResult('<strong>'+esc(title)+'</strong>\n\n'+esc(help)+'\n\nYou can also paste your text in the box above and tap “Use pasted text”.')}
+function withTimeout(promise,ms,msg){return Promise.race([promise,new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg)),ms))])}
+async function ensurePdfJs(){if(window.pdfjsLib)return true;
+ try{await withTimeout(new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)}),15000,'pdf-load-timeout')}catch(e){}
+ if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc='https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js';return true}return false}
+async function docxText(file){const buf=new Uint8Array(await file.arrayBuffer());const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);
+ let eocd=-1;for(let i=buf.length-22;i>=Math.max(0,buf.length-66000);i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break}}
+ if(eocd<0)throw new Error('bad-docx');
+ const count=dv.getUint16(eocd+10,true);let off=dv.getUint32(eocd+16,true);let entry=null;
+ for(let n=0;n<count;n++){if(dv.getUint32(off,true)!==0x02014b50)break;const method=dv.getUint16(off+10,true),csize=dv.getUint32(off+20,true),nlen=dv.getUint16(off+28,true),elen=dv.getUint16(off+30,true),clen=dv.getUint16(off+32,true),lhoff=dv.getUint32(off+42,true);
+  const name=new TextDecoder().decode(buf.slice(off+46,off+46+nlen));if(name==='word/document.xml'){entry={method,csize,lhoff};break}off+=46+nlen+elen+clen}
+ if(!entry)throw new Error('bad-docx');
+ const lnlen=dv.getUint16(entry.lhoff+26,true),lelen=dv.getUint16(entry.lhoff+28,true),start=entry.lhoff+30+lnlen+lelen;
+ const comp=buf.slice(start,start+entry.csize);let xml;
+ if(entry.method===0)xml=new TextDecoder().decode(comp);
+ else if(entry.method===8){if(!window.DecompressionStream)throw new Error('docx-unsupported');
+  const stream=new Blob([comp]).stream().pipeThrough(new DecompressionStream('deflate-raw'));xml=await new Response(stream).text()}
+ else throw new Error('docx-unsupported');
+ const docXml=new DOMParser().parseFromString(xml,'application/xml');
+ docXml.querySelectorAll('p').forEach(p=>p.appendChild(docXml.createTextNode('\n')));
+ return (docXml.documentElement?docXml.documentElement.textContent:'').replace(/[ \t]+/g,' ')}
+
+let ocrCtx=null,ocrWorkerRef=null;const ocrMemCache=new Map();
+function ocrCacheKey(fileKey,page){return fileKey+'|p'+page}
+function idbOpen(){return new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('no-idb'));
+ const r=indexedDB.open('askmydocs-ocr',1);r.onupgradeneeded=()=>r.result.createObjectStore('pages');
+ r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function ocrCacheGet(key){if(ocrMemCache.has(key))return ocrMemCache.get(key);
+ try{const db=await idbOpen();const v=await new Promise((res,rej)=>{const rq=db.transaction('pages').objectStore('pages').get(key);
+  rq.onsuccess=()=>res(rq.result||null);rq.onerror=()=>rej(rq.error)});db.close();
+  if(v)ocrMemCache.set(key,v);return v}catch(e){return null}}
+async function ocrCacheSet(key,val){ocrMemCache.set(key,val);
+ try{const db=await idbOpen();await new Promise((res,rej)=>{const tx=db.transaction('pages','readwrite');
+  tx.objectStore('pages').put(val,key);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});db.close()}catch(e){}}
+function loadScript(src,ms){return withTimeout(new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)}),ms||30000,'script-timeout')}
+async function ensureTesseract(){if(window.Tesseract&&Tesseract.createWorker)return true;
+ const urls=['https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.5/tesseract.min.js','https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js','https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js'];
+ for(const u of urls){try{await loadScript(u,30000);if(window.Tesseract&&Tesseract.createWorker)return true}catch(e){}}
+ return false}
+async function makeOcrWorker(my,name,total){
+ const logger=m=>{if(!ocrCtx||ocrCtx.my!==my)return;
+  if(m.status==='recognizing text')setStatus('OCR reading '+name+': page '+ocrCtx.page+' of '+total+' (scanned page '+ocrCtx.n+' of '+ocrCtx.count+') '+Math.round((m.progress||0)*100)+'%... Keep this tab open.');
+  else if(/loading|initializ|downloading/i.test(m.status||''))setStatus('Loading OCR for scanned/handwritten pages (English + Hindi), first time can take a minute...')};
+ const opts={workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@v5.1.0',langPath:'https://tessdata.projectnaptha.com/4.0.0',logger};
+ let worker=null;
+ try{worker=await withTimeout(Tesseract.createWorker(['eng','hin'],1,opts),120000,'ocr-load-timeout')}
+ catch(e){try{worker=await withTimeout(Tesseract.createWorker('eng',1,opts),120000,'ocr-load-timeout')}catch(e2){return null}}
+ try{await worker.setParameters({tessedit_pageseg_mode:'1',preserve_interword_spaces:'1'})}catch(e){}
+ return worker}
+function cleanOcrLines(text){return (text||'').split(/\n+/).map(l=>l.replace(/\s+/g,' ').trim())
+ .filter(l=>{if(l.length<3)return false;const letters=(l.match(/[A-Za-z\u0900-\u097F]/g)||[]).length;return letters>=3&&letters/l.length>=.45})}
+async function renderPageImage(page,targetW){const base=page.getViewport({scale:1});
+ const scale=Math.max(1.2,Math.min(2.6,(targetW||1600)/Math.max(1,base.width)));
+ const vp=page.getViewport({scale});const canvas=document.createElement('canvas');
+ canvas.width=Math.round(vp.width);canvas.height=Math.round(vp.height);
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+ await withTimeout(page.render({canvasContext:ctx,viewport:vp}).promise,60000,'render-timeout');
+ const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.92));
+ canvas.width=canvas.height=0;if(!blob)throw new Error('render-failed');return blob}
+async function ocrScannedPages(pdf,pages,my,name,fileKey){
+ const need=pages.filter(pg=>(pg.text||'').replace(/\s+/g,'').length<80);
+ const meta={ocrPages:0,ocrFailed:[],ocrLow:[]};
+ if(!need.length)return meta;
+ const uncached=[];
+ for(const pg of need){const hit=fileKey?await ocrCacheGet(ocrCacheKey(fileKey,pg.page)):null;
+  if(hit&&hit.text){pg.lines=hit.lines;pg.text=hit.text;pg.ocr=true;meta.ocrPages++;meta.ocrCached=(meta.ocrCached||0)+1;
+   if(hit.conf!==null&&hit.conf<45)meta.ocrLow.push(pg.page)}else uncached.push(pg)}
+ if(!uncached.length){setStatus('OCR resumed from saved progress: '+meta.ocrPages+' scanned page(s) already read in this browser.');return meta}
+ need.length=0;need.push(...uncached);
+ setStatus('Found '+need.length+' scanned/handwritten page(s) with little or no text. Loading OCR (English + Hindi)...');setResult('Reading scanned/handwritten pages with OCR. This can take a while on a phone. Keep this tab open.');
+ if(!await ensureTesseract()){meta.ocrFailed=need.map(p=>p.page);return meta}
+ let worker=await makeOcrWorker(my,name,pdf.numPages);ocrWorkerRef=worker;const ocrStart=Date.now();
+ if(!worker){meta.ocrFailed=need.map(p=>p.page);return meta}
+ try{for(let i=0;i<need.length;i++){if(my!==seq)return meta;const pg=need[i];
+   ocrCtx={my,page:pg.page,n:i+1,count:need.length};
+   const eta=i>0?' About '+Math.max(1,Math.round((Date.now()-ocrStart)/i*(need.length-i)/60000))+' min left at this speed.':'';
+   setStatus('OCR reading '+name+': page '+pg.page+' of '+pdf.numPages+' (scanned page '+(i+1)+' of '+need.length+').'+eta+' Keep this tab open. Progress is saved, same file resumes.');
+   setProgress(pg.page-1,pdf.numPages);await new Promise(r=>setTimeout(r,0));
+   try{if(!worker){worker=await makeOcrWorker(my,name,pdf.numPages);ocrWorkerRef=worker}if(!worker)throw new Error('ocr-load-failed');
+    const page=await withTimeout(pdf.getPage(pg.page),30000,'page-timeout');
+    const img=await renderPageImage(page,need.length>150?1150:need.length>50?1350:1600);
+    let data;try{data=(await withTimeout(worker.recognize(img),90000,'ocr-timeout')).data}
+    catch(e){try{await worker.terminate()}catch(_){}worker=null;throw e}
+    if(my!==seq)return meta;
+    const lines=cleanOcrLines(data.text);const otext=lines.join('\n');
+    const conf=typeof data.confidence==='number'?data.confidence:null;
+    if(otext.replace(/\s+/g,'').length>=40){const sentLines=lines.map(l=>!/[.!?:;।]$/.test(l)?l+'.':l);
+     pg.lines=sentLines;pg.text=sentLines.join('\n');pg.ocr=true;meta.ocrPages++;
+     if(fileKey)await ocrCacheSet(ocrCacheKey(fileKey,pg.page),{text:pg.text,lines:sentLines,conf});
+     if(conf!==null&&conf<45)meta.ocrLow.push(pg.page)}
+    else meta.ocrFailed.push(pg.page)}
+   catch(e){if(my!==seq)return meta;meta.ocrFailed.push(pg.page)}
+   setProgress(pg.page,pdf.numPages)}}
+ finally{ocrCtx=null;ocrWorkerRef=null;if(worker){try{await worker.terminate()}catch(e){}}}
+ return meta}
+async function handleFile(file){if(!file)return;const my=++seq;doc=null;sampleMode=false;cards=[];quiz=[];checklist=[];weak=new Set();known=new Set();$('concept').value='';$('question').value='';
+ const name=file.name||'document',ext=(name.split('.').pop()||'').toLowerCase(),type=file.type||'';
+ const isPdf=ext==='pdf'||type==='application/pdf',isTxt=ext==='txt'||type==='text/plain',isDocx=ext==='docx'||type==='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+ if(!isPdf&&!isTxt&&!isDocx){uploadError('This file type is not supported: '+name,'Please upload a PDF, TXT or DOCX file. For Word .doc, PowerPoint or photos, save or export as PDF first, or paste the text.');return}
+ if(file.size===0){uploadError('This file is empty: '+name,'Choose the document again, or paste the text.');return}
+ if(file.size>30*1024*1024){uploadError('This file is too large: '+(file.size/1048576).toFixed(1)+' MB.','Please upload a file under 30 MB, split the PDF into parts, or paste the chapter text.');return}
+ $('cancelRead').style.display='';setStatus('Reading '+name+' in your browser. Please wait...');setResult('Reading document. Please wait.');setProgress(0,0);
+ try{let text='',pages=null;
+ if(isPdf){if(!await ensurePdfJs()){if(my===seq)uploadError('PDF reader could not load.','Check your internet connection, reload this page, and try again. Or paste the text.');return}
+  const buf=await withTimeout(file.arrayBuffer(),30000,'read-timeout');
+  let pdf;try{pdf=await withTimeout(pdfjsLib.getDocument({data:buf}).promise,60000,'pdf-open-timeout')}
+  catch(e){if(my!==seq)return;const m=String(e&&e.message||e);
+   if(/password/i.test(m)||e&&e.name==='PasswordException')uploadError('This PDF is password protected.','Remove the password, save a copy, and upload that copy. Or paste the text.');
+   else if(m==='pdf-open-timeout')uploadError('This PDF took too long to open.','Try a smaller PDF, split it into chapters, or paste the text.');
+   else uploadError('This PDF could not be opened.','It may be damaged or not a real PDF. Try downloading it again, export it as PDF, or paste the text.');return}
+  pages=[];let pagesRead=0,emptyPages=0;const failedPages=[];
+  for(let p=1;p<=pdf.numPages;p++){if(my!==seq)return;setStatus('Reading '+name+': page '+p+' of '+pdf.numPages+'...');setProgress(p-1,pdf.numPages);
+   await new Promise(r=>setTimeout(r,0)); // let progress paint, especially on phones
+   try{const page=await withTimeout(pdf.getPage(p),30000,'page-timeout');const tc=await withTimeout(page.getTextContent(),30000,'page-timeout');const lines=[];let line='',lastY=null;
+   tc.items.forEach(i=>{const y=i.transform?Math.round(i.transform[5]):null;if(lastY!==null&&y!==null&&Math.abs(y-lastY)>2&&line.trim()){lines.push(line.trim());line=''}line+=i.str+' ';if(i.hasEOL){lines.push(line.trim());line=''}if(y!==null)lastY=y});
+   if(line.trim())lines.push(line.trim());const ptext=lines.join('\n');
+   if(ptext.replace(/\s+/g,'').length<20)emptyPages++;pagesRead++;
+   pages.push({page:p,text:ptext,lines})}
+   catch(e){failedPages.push(p);pages.push({page:p,text:'',lines:[]})} // one bad page must not lose the rest
+   setProgress(p,pdf.numPages)}
+  const ocrMeta=await ocrScannedPages(pdf,pages,my,name,name+'|'+file.size+'|'+(file.lastModified||0));
+  if(my!==seq)return;
+  emptyPages=pages.filter(p=>(p.text||'').replace(/\s+/g,'').length<20).length;
+  text=pages.map(p=>p.text).join('\n');
+  var pdfMeta={pagesRead,emptyPages,failedPages,...ocrMeta}}
+ else if(isDocx){try{text=await withTimeout(docxText(file),60000,'docx-timeout')}
+  catch(e){if(my!==seq)return;uploadError('This DOCX could not be read.','Open it in Word or Google Docs, export or save as PDF, and upload the PDF. Or paste the text.');return}}
+ else text=await withTimeout(file.text(),30000,'read-timeout');
+ if(my!==seq)return;setProgress(0,0);$('cancelRead').style.display='none';
+ if(text.replace(/\s+/g,' ').trim().length<80){uploadError(isPdf?'OCR could not read this PDF. It may be blank, very faint, or handwriting OCR could not recognise.':'This document has too little readable text.','Try a clearer, straight scan with good light, a text PDF, TXT/DOCX, or paste the text.');return}
+ loadDoc(name,text,false,pages,typeof pdfMeta!=='undefined'?pdfMeta:null)}catch(e){if(my!==seq)return;const m=String(e&&e.message||e);
+  if(/timeout/.test(m))uploadError('Reading took too long.','Try a smaller file, split the document into chapters, or paste the text.');
+  else uploadError('Could not read this file: '+name,'Try PDF, TXT or DOCX, reload the page, or paste the text.')}}
+$('file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';handleFile(f)});
+['dragover','dragleave','drop'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.toggle('drag',ev==='dragover');if(ev==='drop'){const f=e.dataTransfer.files&&e.dataTransfer.files[0];handleFile(f)}}));
+document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>e.preventDefault());
+$('usePaste').onclick=()=>{seq++;const t=$('paste').value;if(t.trim().length<80){doc=null;sampleMode=false;setStatus('Paste more text first, at least a short paragraph.','error');setResult('No document loaded yet. Paste a short paragraph or upload a file.');return}loadDoc('pasted-text',t,false)};
+$('sample').onclick=()=>{seq++;$('paste').value='';loadDoc('sample-lecture',SAMPLE,true)};
+$('clear').onclick=()=>{seq++;clearState()};
+$('cancelRead').onclick=async()=>{seq++;$('cancelRead').style.display='none';setProgress(0,0);
+ if(ocrWorkerRef){try{await ocrWorkerRef.terminate()}catch(e){}ocrWorkerRef=null}
+ doc=null;sampleMode=false;setStatus('Reading cancelled. OCR progress already read is saved in this browser; upload the same file to resume.','error');
+ setResult('No document loaded. Upload the same file to resume, or add another document.')};
+document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{const a=b.dataset.action;if(a==='short')summary('short');else if(a==='brief')summary('brief');else if(a==='questions')questions();else if(a==='flashcards')showCard();else if(a==='quiz')showQuiz();else if(a==='revision')showRevision();else if(a==='weak')showWeak();else{if(!doc)return noDoc();setResult('<strong>Key terms to revise</strong>\n\n'+keyTerms().map(esc).join(', '))}});
+$('explainBtn').onclick=explain;$('askBtn').onclick=ask;
+$('concept').onkeydown=e=>{if(e.key==='Enter')explain()};$('question').onkeydown=e=>{if(e.key==='Enter')ask()};
+</script></body></html>
