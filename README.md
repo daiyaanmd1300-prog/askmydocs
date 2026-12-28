@@ -10,7 +10,7 @@ pinned: false
 
 # AskMyDocs
 
-Made for exams. Answers only from your notes, with source. No guessing. Free, no login, PDF stays in your browser.
+Made for exams. Answers only from your notes, with source. No guessing. Free, PDF stays in your browser.
 
 For every student, every department: tap Choose PDF / TXT / DOCX to upload a study document, or paste notes. Get a short or brief summary, important questions grouped as Definition, Explain and Compare, key terms, flashcards, Quiz Me, a revision plan checklist, weak topics to revise again, concept explanations in simple words, and answers from your document with the page number and section, so you can check them in your PDF. You can also ask about one page, for example: “What are the important questions on page 6?”
 
